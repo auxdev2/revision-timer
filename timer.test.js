@@ -1,7 +1,7 @@
 const puppeteer = require('puppeteer-core');
 const path = require('path');
 
-const FILE = require('url').pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
+const FILE = require('url').pathToFileURL(path.join(__dirname, 'index.html')).href;
 const results = [];
 function check(name, ok, detail) {
   results.push({ name, ok, detail });
@@ -103,7 +103,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   // screenshot mid-session (this is the attached evidence)
   await page.click('#addform button[type="submit"]').catch(() => {});
   await sleep(3200);
-  const shot = path.join(__dirname, '..', 'screenshot.png');
+  const shot = path.join(__dirname, 'screenshot.png');
   await page.screenshot({ path: shot, fullPage: true });
   check('screenshot written', true, shot);
 
