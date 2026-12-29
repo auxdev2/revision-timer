@@ -1,0 +1,12 @@
+{
+  "name": "revision-timer-tests",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Browser tests for the Revision Timer single-file app",
+  "scripts": {
+    "test": "node timer.test.js && node timer-cycle.test.js"
+  },
+  "dependencies": {
+    "puppeteer-core": "^23.0.0"
+  }
+}

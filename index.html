@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>Revision Timer</title>
+<style>
+  :root {
+    --bg: #101014;
+    --panel: #18181f;
+    --panel-2: #1f1f28;
+    --text: #f2f2f5;
+    --muted: #9a9aa8;
+    --line: #2b2b36;
+    --work: #f2724b;
+    --short: #4bc38a;
+    --long: #4b9cf2;
+    --accent: var(--work);
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    display: flex;
+    justify-content: center;
+  }
+  main { width: 100%; max-width: 460px; }
+
+  header { display: flex; align-items: baseline; justify-content: space-between; margin: 4px 2px 18px; }
+  header h1 { font-size: 17px; font-weight: 600; letter-spacing: .2px; margin: 0; }
+  header .today { font-size: 13px; color: var(--muted); }
+
+  .modes { display: flex; gap: 6px; background: var(--panel); padding: 5px; border-radius: 12px; margin-bottom: 18px; }
+  .modes button {
+    flex: 1; appearance: none; border: 0; background: transparent; color: var(--muted);
+    font: inherit; font-size: 13px; font-weight: 500; padding: 9px 4px; border-radius: 9px; cursor: pointer;
+  }
+  .modes button[aria-pressed="true"] { background: var(--panel-2); color: var(--text); }
+
+  .clock { position: relative; width: min(78vw, 300px); aspect-ratio: 1; margin: 0 auto 8px; }
+  .clock svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .clock .track { fill: none; stroke: var(--line); stroke-width: 8; }
+  .clock .bar { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset .25s linear, stroke .3s; }
+  .clock .inner {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 4px;
+  }
+  #time { font-size: clamp(44px, 15vw, 62px); font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: 1px; line-height: 1; }
+  #label { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+  #rounds { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  .controls { display: flex; gap: 10px; justify-content: center; margin: 16px 0 22px; }
+  .controls button {
+    font: inherit; font-size: 15px; font-weight: 600; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text);
+    padding: 13px 22px; min-width: 96px;
+  }
+  .controls button.primary { background: var(--accent); border-color: transparent; color: #14141a; min-width: 132px; }
+  .controls button:active { transform: translateY(1px); }
+
+  section.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }
+  section.card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.4px; color: var(--muted); margin: 0 0 12px; font-weight: 600; display: flex; justify-content: space-between; }
+  section.card h2 span { text-transform: none; letter-spacing: 0; font-weight: 500; }
+
+  form.add { display: flex; gap: 8px; margin-bottom: 12px; }
+  form.add input {
+    flex: 1; min-width: 0; font: inherit; font-size: 15px; color: var(--text);
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px;
+  }
+  form.add input::placeholder { color: #6f6f7d; }
+  form.add button {
+    font: inherit; font-size: 15px; font-weight: 600; border: 0; border-radius: 10px;
+    background: var(--panel-2); color: var(--text); padding: 0 16px; cursor: pointer; border: 1px solid var(--line);
+  }
+
+  ul.tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  ul.tasks li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; background: var(--panel-2); border-radius: 10px; }
+  ul.tasks li label { display: flex; gap: 10px; align-items: flex-start; flex: 1; cursor: pointer; font-size: 15px; line-height: 1.35; word-break: break-word; }
+  ul.tasks input[type="checkbox"] { appearance: none; width: 20px; height: 20px; margin: 0; flex: none; border-radius: 6px; border: 1.5px solid #4a4a58; cursor: pointer; position: relative; }
+  ul.tasks input[type="checkbox"]:checked { background: var(--short); border-color: var(--short); }
+  ul.tasks input[type="checkbox"]:checked::after { content: ""; position: absolute; left: 6px; top: 2px; width: 5px; height: 10px; border: solid #101014; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  ul.tasks li.done label span { color: var(--muted); text-decoration: line-through; }
+  ul.tasks .del { background: none; border: 0; color: #6f6f7d; font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 4px; }
+  ul.tasks .del:hover { color: var(--work); }
+  .empty { color: var(--muted); font-size: 14px; padding: 4px 2px 2px; }
+
+  details.settings summary { cursor: pointer; font-size: 13px; text-transform: uppercase; letter-spacing: 1.4px; color: var(--muted); font-weight: 600; list-style: none; }
+  details.settings summary::-webkit-details-marker { display: none; }
+  details.settings[open] summary { margin-bottom: 14px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+  .grid label { font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+  .grid input { font: inherit; font-size: 15px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; width: 100%; }
+  .hint { font-size: 12px; color: var(--muted); margin: 12px 0 0; line-height: 1.5; }
+  footer { text-align: center; font-size: 12px; color: #6f6f7d; margin-top: 6px; }
+  @media (prefers-reduced-motion: reduce) { .clock .bar { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Revision Timer</h1>
+    <div class="today" id="today"></div>
+  </header>
+
+  <div class="modes" role="group" aria-label="Timer mode">
+    <button type="button" data-mode="work" aria-pressed="true">Focus</button>
+    <button type="button" data-mode="short" aria-pressed="false">Short break</button>
+    <button type="button" data-mode="long" aria-pressed="false">Long break</button>
+  </div>
+
+  <div class="clock">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <circle class="track" cx="60" cy="60" r="54"></circle>
+      <circle class="bar" id="bar" cx="60" cy="60" r="54" stroke-dasharray="339.292" stroke-dashoffset="0"></circle>
+    </svg>
+    <div class="inner">
+      <div id="time" role="timer" aria-live="off">25:00</div>
+      <div id="label">Focus</div>
+      <div id="rounds">0 focus sessions done</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button type="button" id="start" class="primary">Start</button>
+    <button type="button" id="reset">Reset</button>
+    <button type="button" id="skip">Skip</button>
+  </div>
+
+  <section class="card">
+    <h2>Tasks <span id="taskcount">0/0</span></h2>
+    <form class="add" id="addform" autocomplete="off">
+      <input id="newtask" type="text" placeholder="What are you revising?" maxlength="160" aria-label="New task">
+      <button type="submit">Add</button>
+    </form>
+    <ul class="tasks" id="tasks"></ul>
+    <div class="empty" id="empty">No tasks yet. Add one and start a focus session.</div>
+  </section>
+
+  <section class="card">
+    <details class="settings">
+      <summary>Settings</summary>
+      <div class="grid">
+        <label>Focus (min) <input id="s-work" type="number" min="1" max="180" step="1" inputmode="numeric"></label>
+        <label>Short break (min) <input id="s-short" type="number" min="1" max="60" step="1" inputmode="numeric"></label>
+        <label>Long break (min) <input id="s-long" type="number" min="1" max="90" step="1" inputmode="numeric"></label>
+        <label>Rounds before long break <input id="s-rounds" type="number" min="1" max="12" step="1" inputmode="numeric"></label>
+      </div>
+      <p class="hint">Changing a duration resets the current cycle. Everything is saved in this browser only, nothing leaves your device.</p>
+      <p class="hint"><button type="button" id="wipe" style="font:inherit;background:none;border:0;color:var(--work);padding:0;cursor:pointer;">Clear saved data</button></p>
+    </details>
+  </section>
+
+  <footer>Works offline. Add to your home screen to use it like an app.</footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var KEY = "revision-timer-v1";
+  var MODE_NAME = { work: "Focus", short: "Short break", long: "Long break" };
+  var MODE_VAR = { work: "--work", short: "--short", long: "--long" };
+  var CIRC = 2 * Math.PI * 54;
+
+  var defaults = {
+    settings: { work: 25, short: 5, long: 15, rounds: 4 },
+    mode: "work",
+    remaining: 25 * 60,
+    running: false,
+    endsAt: null,
+    completed: 0,
+    tasks: []
+  };
+
+  var state = load();
+  var ticker = null;
+
+  var el = {
+    time: document.getElementById("time"),
+    label: document.getElementById("label"),
+    rounds: document.getElementById("rounds"),
+    bar: document.getElementById("bar"),
+    start: document.getElementById("start"),
+    reset: document.getElementById("reset"),
+    skip: document.getElementById("skip"),
+    modes: Array.prototype.slice.call(document.querySelectorAll(".modes button")),
+    tasks: document.getElementById("tasks"),
+    empty: document.getElementById("empty"),
+    taskcount: document.getElementById("taskcount"),
+    addform: document.getElementById("addform"),
+    newtask: document.getElementById("newtask"),
+    today: document.getElementById("today"),
+    wipe: document.getElementById("wipe"),
+    s: {
+      work: document.getElementById("s-work"),
+      short: document.getElementById("s-short"),
+      long: document.getElementById("s-long"),
+      rounds: document.getElementById("s-rounds")
+    }
+  };
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return clone(defaults);
+      var saved = JSON.parse(raw);
+      var s = clone(defaults);
+      if (saved && typeof saved === "object") {
+        if (saved.settings) {
+          ["work", "short", "long", "rounds"].forEach(function (k) {
+            var v = parseInt(saved.settings[k], 10);
+            if (isFinite(v) && v > 0) s.settings[k] = v;
+          });
+        }
+        if (saved.mode === "work" || saved.mode === "short" || saved.mode === "long") s.mode = saved.mode;
+        var r = parseInt(saved.remaining, 10);
+        if (isFinite(r) && r >= 0) s.remaining = r;
+        s.completed = Math.max(0, parseInt(saved.completed, 10) || 0);
+        if (Array.isArray(saved.tasks)) {
+          s.tasks = saved.tasks.filter(function (t) {
+            return t && typeof t.text === "string";
+          }).map(function (t) {
+            return { id: String(t.id || Math.random().toString(36).slice(2)), text: t.text, done: !!t.done };
+          });
+        }
+        if (saved.running && typeof saved.endsAt === "number") {
+          var left = Math.round((saved.endsAt - Date.now()) / 1000);
+          if (left > 0) {
+            s.running = true;
+            s.endsAt = saved.endsAt;
+            s.remaining = left;
+          } else {
+            s.remaining = 0;
+            s.running = false;
+          }
+        }
+      }
+      return s;
+    } catch (e) {
+      return clone(defaults);
+    }
+  }
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        settings: state.settings,
+        mode: state.mode,
+        remaining: state.remaining,
+        running: state.running,
+        endsAt: state.endsAt,
+        completed: state.completed,
+        tasks: state.tasks
+      }));
+    } catch (e) { /* storage full or blocked: the timer still works */ }
+  }
+
+  function duration(mode) {
+    return state.settings[mode] * 60;
+  }
+
+  function fmt(sec) {
+    sec = Math.max(0, Math.round(sec));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+  }
+
+  function render() {
+    var total = duration(state.mode);
+    el.time.textContent = fmt(state.remaining);
+    el.label.textContent = MODE_NAME[state.mode];
+    el.rounds.textContent = state.completed + (state.completed === 1 ? " focus session done" : " focus sessions done");
+    el.start.textContent = state.running ? "Pause" : (state.remaining === total ? "Start" : "Resume");
+    document.title = (state.running ? fmt(state.remaining) + " · " + MODE_NAME[state.mode] : "Revision Timer");
+    document.documentElement.style.setProperty("--accent", "var(" + MODE_VAR[state.mode] + ")");
+    el.modes.forEach(function (b) {
+      b.setAttribute("aria-pressed", b.dataset.mode === state.mode ? "true" : "false");
+    });
+    var ratio = total > 0 ? Math.min(1, Math.max(0, state.remaining / total)) : 0;
+    el.bar.style.strokeDasharray = CIRC.toFixed(3);
+    el.bar.style.strokeDashoffset = (CIRC * (1 - ratio)).toFixed(3);
+    renderTasks();
+  }
+
+  function renderTasks() {
+    el.tasks.textContent = "";
+    state.tasks.forEach(function (t) {
+      var li = document.createElement("li");
+      if (t.done) li.className = "done";
+      var label = document.createElement("label");
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = t.done;
+      cb.setAttribute("aria-label", t.text);
+      cb.addEventListener("change", function () {
+        t.done = cb.checked;
+        save(); render();
+      });
+      var span = document.createElement("span");
+      span.textContent = t.text;
+      label.appendChild(cb);
+      label.appendChild(span);
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "del";
+      del.textContent = "\u00d7";
+      del.setAttribute("aria-label", "Delete task");
+      del.addEventListener("click", function () {
+        state.tasks = state.tasks.filter(function (x) { return x.id !== t.id; });
+        save(); render();
+      });
+      li.appendChild(label);
+      li.appendChild(del);
+      el.tasks.appendChild(li);
+    });
+    var done = state.tasks.filter(function (t) { return t.done; }).length;
+    el.taskcount.textContent = done + "/" + state.tasks.length;
+    el.empty.style.display = state.tasks.length ? "none" : "block";
+  }
+
+  function beep() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      var ctx = new Ctx();
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.value = 880;
+      g.gain.value = 0.12;
+      o.connect(g); g.connect(ctx.destination);
+      o.start();
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+      o.stop(ctx.currentTime + 0.65);
+    } catch (e) { /* no audio available */ }
+  }
+
+  function stopTicker() {
+    if (ticker) { clearInterval(ticker); ticker = null; }
+  }
+
+  function tick() {
+    if (!state.running || !state.endsAt) return;
+    var left = Math.round((state.endsAt - Date.now()) / 1000);
+    if (left <= 0) {
+      state.remaining = 0;
+      complete();
+      return;
+    }
+    if (left !== state.remaining) {
+      state.remaining = left;
+      render();
+      if (left % 15 === 0) save();
+    }
+  }
+
+  function startTicker() {
+    stopTicker();
+    ticker = setInterval(tick, 250);
+  }
+
+  function start() {
+    if (state.running) return pause();
+    if (state.remaining <= 0) state.remaining = duration(state.mode);
+    state.running = true;
+    state.endsAt = Date.now() + state.remaining * 1000;
+    save(); render(); startTicker();
+  }
+
+  function pause() {
+    if (state.running && state.endsAt) {
+      state.remaining = Math.max(0, Math.round((state.endsAt - Date.now()) / 1000));
+    }
+    state.running = false;
+    state.endsAt = null;
+    stopTicker();
+    save(); render();
+  }
+
+  function nextMode() {
+    if (state.mode !== "work") return "work";
+    var rounds = Math.max(1, state.settings.rounds);
+    return (state.completed > 0 && state.completed % rounds === 0) ? "long" : "short";
+  }
+
+  function complete() {
+    var finished = state.mode;
+    if (finished === "work") state.completed += 1;
+    state.mode = nextMode();
+    state.remaining = duration(state.mode);
+    state.running = false;
+    state.endsAt = null;
+    stopTicker();
+    save(); render();
+    beep();
+    start();
+  }
+
+  function switchMode(mode, keepCompleted) {
+    if (state.mode === mode) return;
+    state.mode = mode;
+    state.running = false;
+    state.endsAt = null;
+    state.remaining = duration(mode);
+    stopTicker();
+    save(); render();
+  }
+
+  el.start.addEventListener("click", start);
+  el.reset.addEventListener("click", function () {
+    state.running = false;
+    state.endsAt = null;
+    state.remaining = duration(state.mode);
+    stopTicker();
+    save(); render();
+  });
+  el.skip.addEventListener("click", function () {
+    var finished = state.mode;
+    if (finished === "work") state.completed += 1;
+    switchMode(nextMode(), true);
+  });
+  el.modes.forEach(function (b) {
+    b.addEventListener("click", function () { switchMode(b.dataset.mode, false); });
+  });
+
+  el.addform.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var text = el.newtask.value.trim();
+    if (!text) return;
+    state.tasks.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text: text, done: false });
+    el.newtask.value = "";
+    save(); render();
+    el.newtask.focus();
+  });
+
+  Object.keys(el.s).forEach(function (k) {
+    el.s[k].value = state.settings[k];
+    el.s[k].addEventListener("change", function () {
+      var v = parseInt(el.s[k].value, 10);
+      if (!isFinite(v) || v < 1) { el.s[k].value = state.settings[k]; return; }
+      state.settings[k] = v;
+      el.s[k].value = v;
+      if (k !== "rounds" && state.mode === k) {
+        state.running = false; state.endsAt = null; state.remaining = duration(k); stopTicker();
+      }
+      save(); render();
+    });
+  });
+
+  el.wipe.addEventListener("click", function () {
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    state = clone(defaults);
+    stopTicker();
+    Object.keys(el.s).forEach(function (k) { el.s[k].value = state.settings[k]; });
+    render();
+  });
+
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && state.running) tick();
+  });
+  window.addEventListener("beforeunload", save);
+
+  var d = new Date();
+  el.today.textContent = d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+
+  if (state.running) startTicker();
+  render();
+})();
+</script>
+</body>
+</html>
