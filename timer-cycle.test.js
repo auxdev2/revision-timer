@@ -1,6 +1,6 @@
 const puppeteer = require('puppeteer-core');
 const path = require('path');
-const FILE = require('url').pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
+const FILE = require('url').pathToFileURL(path.join(__dirname, 'index.html')).href;
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 let fails = 0;
 function check(name, ok, detail) {
